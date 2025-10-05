@@ -1,0 +1,259 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enums
+enum Status {
+  ACTIVE
+  INACTIVE
+  PENDING
+  CANCELLED
+}
+
+enum Tier {
+  FREE
+  SILVER
+  GOLD
+  PLATINUM
+}
+
+enum PaymentMethod {
+  CARD
+  UPI
+  NETBANKING
+  CASH
+}
+
+enum ChatType {
+  DIRECT
+  GROUP
+  CIRCLE
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  FILE
+  VIDEO
+}
+
+// Models
+model Cafe {
+  id           String   @id @default(uuid())
+  cafeId       String   @unique
+  name         String
+  tags         String[]
+  images       String[]
+  description  String
+  startTime    String
+  endTime      String
+  latitude     Float
+  longitude    Float
+  bookingPrice Decimal
+  city         String
+  state        String
+  pincode      String
+  status       Status   @default(ACTIVE)
+
+  // Relations
+  reviews           Review[]
+  visits            CafeVisit[]
+  bookings          Booking[]
+  coworkingRequests CoworkingRequest[]
+}
+
+model User {
+  id         String   @id @default(uuid())
+  userId     String   @unique
+  fullName   String
+  dob        DateTime
+  occupation String?
+  tier       Tier     @default(FREE)
+  avatar     String?
+  phone      String   @unique
+  email      String   @unique
+  qrImg      String?
+  status     Status   @default(ACTIVE)
+
+  // Relations
+  addresses     UserAddress[]
+  reviews       Review[]           @relation("UserReviews")
+  visits        CafeVisit[]
+  bookings      Booking[]
+  payments      Payment[]
+  messages      Message[]          @relation("UserMessages")
+  chatMembers   ChatMember[]
+  notifications Notification[]
+  sentRequests  CoworkingRequest[] @relation("SentRequests")
+  recvRequests  CoworkingRequest[] @relation("ReceivedRequests")
+}
+
+model UserAddress {
+  id      String @id @default(uuid())
+  userId  String
+  city    String
+  state   String
+  pincode String
+  name    String
+  phone   String
+  status  Status @default(ACTIVE)
+
+  // Relation
+  user User @relation(fields: [userId], references: [id])
+}
+
+model Review {
+  id            String   @id @default(uuid())
+  reviewContent String
+  reviewImgs    String[]
+  rating        Decimal
+  status        Status   @default(ACTIVE)
+
+  reviewedById String
+  reviewedToId String
+
+  // Relations
+  reviewer User @relation("UserReviews", fields: [reviewedById], references: [id])
+  cafe     Cafe @relation(fields: [reviewedToId], references: [id])
+}
+
+model CafeVisit {
+  id        String    @id @default(uuid())
+  cafeId    String
+  userId    String
+  entryTime DateTime
+  exitTime  DateTime?
+  status    Status    @default(ACTIVE)
+
+  // Relations
+  cafe Cafe @relation(fields: [cafeId], references: [id])
+  user User @relation(fields: [userId], references: [id])
+}
+
+model Booking {
+  id         String   @id @default(uuid())
+  userId     String
+  cafeId     String
+  startTime  DateTime
+  endTime    DateTime
+  guestCount Int
+  couponId   String?
+  price      Decimal
+  status     Status   @default(ACTIVE)
+
+  // Relations
+  user   User    @relation(fields: [userId], references: [id])
+  cafe   Cafe    @relation(fields: [cafeId], references: [id])
+  coupon Coupon? @relation(fields: [couponId], references: [id])
+
+  // One-to-one with Payment (Payment.bookingId is unique)
+  payment Payment? @relation("BookingPayment")
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  userId        String
+  bookingId     String        @unique
+  paymentMethod PaymentMethod
+  paymentRef    String?
+  paymentTime   DateTime
+  amount        Decimal
+  status        Status        @default(ACTIVE)
+
+  // Relations
+  user    User    @relation(fields: [userId], references: [id])
+  // One-to-one relation to Booking (bookingId unique)
+  booking Booking @relation("BookingPayment", fields: [bookingId], references: [id])
+}
+
+model Chat {
+  id       String   @id @default(uuid())
+  chatType ChatType
+  status   Status   @default(ACTIVE)
+
+  members    ChatMember[]
+  messages   Message[]
+  // Optionally used by CityCircle (chatId)
+  cityCircle CityCircle?
+}
+
+model ChatMember {
+  id     String @id @default(uuid())
+  userId String
+  chatId String
+
+  user User @relation(fields: [userId], references: [id])
+  chat Chat @relation(fields: [chatId], references: [id])
+
+  @@unique([userId, chatId])
+}
+
+model Message {
+  id       String      @id @default(uuid())
+  senderId String
+  chatId   String
+  content  String
+  type     MessageType
+  status   Status      @default(ACTIVE)
+  seenBy   String[] // list of user IDs who have seen the message
+
+  sender User @relation("UserMessages", fields: [senderId], references: [id])
+  chat   Chat @relation(fields: [chatId], references: [id])
+}
+
+model Coupon {
+  id          String  @id @default(uuid())
+  code        String  @unique
+  name        String
+  description String?
+  percentage  Int
+  status      Status  @default(ACTIVE)
+
+  bookings Booking[]
+}
+
+model CityCircle {
+  id      String @id @default(uuid())
+  city    String
+  chatId  String @unique
+  updates Json
+
+  // Relation
+  chat Chat @relation(fields: [chatId], references: [id])
+}
+
+model Notification {
+  id          String  @id @default(uuid())
+  deliveredTo String
+  title       String
+  description String
+  img         String?
+  status      Status  @default(ACTIVE)
+
+  user User @relation(fields: [deliveredTo], references: [id])
+}
+
+model CoworkingRequest {
+  id         String @id @default(uuid())
+  senderId   String
+  receiverId String
+  cafeId     String
+  status     Status @default(PENDING)
+
+  // Relations
+  sender   User @relation("SentRequests", fields: [senderId], references: [id])
+  receiver User @relation("ReceivedRequests", fields: [receiverId], references: [id])
+  cafe     Cafe @relation(fields: [cafeId], references: [id])
+}
