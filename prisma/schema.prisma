@@ -6,7 +6,7 @@
 
 generator client {
   provider = "prisma-client-js"
-  output   = "../src/generated/prisma"
+  // output   = "../src/generated/prisma"
 }
 
 datasource db {
@@ -66,6 +66,8 @@ model Cafe {
   state        String
   pincode      String
   status       Status   @default(ACTIVE)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   // Relations
   reviews           Review[]
@@ -86,6 +88,11 @@ model User {
   email      String   @unique
   qrImg      String?
   status     Status   @default(ACTIVE)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  mainCity   String
+  workStyle  String
+  interests  String[]
 
   // Relations
   addresses     UserAddress[]
@@ -101,14 +108,16 @@ model User {
 }
 
 model UserAddress {
-  id      String @id @default(uuid())
-  userId  String
-  city    String
-  state   String
-  pincode String
-  name    String
-  phone   String
-  status  Status @default(ACTIVE)
+  id        String   @id @default(uuid())
+  userId    String
+  city      String
+  state     String
+  pincode   String
+  name      String
+  phone     String
+  status    Status   @default(ACTIVE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   // Relation
   user User @relation(fields: [userId], references: [id])
@@ -120,6 +129,8 @@ model Review {
   reviewImgs    String[]
   rating        Decimal
   status        Status   @default(ACTIVE)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   reviewedById String
   reviewedToId String
@@ -136,6 +147,8 @@ model CafeVisit {
   entryTime DateTime
   exitTime  DateTime?
   status    Status    @default(ACTIVE)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   // Relations
   cafe Cafe @relation(fields: [cafeId], references: [id])
@@ -152,6 +165,8 @@ model Booking {
   couponId   String?
   price      Decimal
   status     Status   @default(ACTIVE)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   // Relations
   user   User    @relation(fields: [userId], references: [id])
@@ -171,6 +186,8 @@ model Payment {
   paymentTime   DateTime
   amount        Decimal
   status        Status        @default(ACTIVE)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
   // Relations
   user    User    @relation(fields: [userId], references: [id])
@@ -179,9 +196,11 @@ model Payment {
 }
 
 model Chat {
-  id       String   @id @default(uuid())
-  chatType ChatType
-  status   Status   @default(ACTIVE)
+  id        String   @id @default(uuid())
+  chatType  ChatType
+  status    Status   @default(ACTIVE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   members    ChatMember[]
   messages   Message[]
@@ -190,9 +209,11 @@ model Chat {
 }
 
 model ChatMember {
-  id     String @id @default(uuid())
-  userId String
-  chatId String
+  id        String   @id @default(uuid())
+  userId    String
+  chatId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id])
   chat Chat @relation(fields: [chatId], references: [id])
@@ -201,56 +222,66 @@ model ChatMember {
 }
 
 model Message {
-  id       String      @id @default(uuid())
-  senderId String
-  chatId   String
-  content  String
-  type     MessageType
-  status   Status      @default(ACTIVE)
-  seenBy   String[] // list of user IDs who have seen the message
+  id        String      @id @default(uuid())
+  senderId  String
+  chatId    String
+  content   String
+  type      MessageType
+  status    Status      @default(ACTIVE)
+  seenBy    String[] // list of user IDs who have seen the message
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
 
   sender User @relation("UserMessages", fields: [senderId], references: [id])
   chat   Chat @relation(fields: [chatId], references: [id])
 }
 
 model Coupon {
-  id          String  @id @default(uuid())
-  code        String  @unique
+  id          String   @id @default(uuid())
+  code        String   @unique
   name        String
   description String?
   percentage  Int
-  status      Status  @default(ACTIVE)
+  status      Status   @default(ACTIVE)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   bookings Booking[]
 }
 
 model CityCircle {
-  id      String @id @default(uuid())
-  city    String
-  chatId  String @unique
-  updates Json
+  id        String   @id @default(uuid())
+  city      String
+  chatId    String   @unique
+  updates   Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   // Relation
   chat Chat @relation(fields: [chatId], references: [id])
 }
 
 model Notification {
-  id          String  @id @default(uuid())
+  id          String   @id @default(uuid())
   deliveredTo String
   title       String
   description String
   img         String?
-  status      Status  @default(ACTIVE)
+  status      Status   @default(ACTIVE)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   user User @relation(fields: [deliveredTo], references: [id])
 }
 
 model CoworkingRequest {
-  id         String @id @default(uuid())
+  id         String   @id @default(uuid())
   senderId   String
   receiverId String
   cafeId     String
-  status     Status @default(PENDING)
+  status     Status   @default(PENDING)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   // Relations
   sender   User @relation("SentRequests", fields: [senderId], references: [id])
