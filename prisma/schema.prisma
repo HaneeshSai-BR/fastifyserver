@@ -1,0 +1,79 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  // output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  avatar    String // chosen from predefined images
+  password  String?
+  isGoogle  Boolean @default(false)
+  dob       DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  promptRequests PromptRequest[]
+}
+
+model PromptRequest {
+  id                 Int      @id @default(autoincrement())
+  userId             Int
+  brandName          String
+  tagline            String?
+  productName        String
+  productDescription String
+  style              String?
+  aspectRatio        String?
+  background         String?
+  angle              String?
+  lighting           String?
+  camera             String?
+  dof                String?
+  surface            String?
+  colors             String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  // Relations
+  user            User              @relation(fields: [userId], references: [id])
+  promptGenerated PromptGenerated[]
+}
+
+model PromptGenerated {
+  id              Int      @id @default(autoincrement())
+  promptRequestId Int
+  title           String
+  scenePrompt     String
+  subject         String
+  seed            String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  promptRequest   PromptRequest    @relation(fields: [promptRequestId], references: [id])
+  imagesGenerated ImageGenerated[]
+}
+
+model ImageGenerated {
+  id                Int      @id @default(autoincrement())
+  promptGeneratedId Int
+  imageId           String // external ID or file reference
+  createdAt         DateTime @default(now())
+
+  // Relations
+  promptGenerated PromptGenerated @relation(fields: [promptGeneratedId], references: [id])
+}
