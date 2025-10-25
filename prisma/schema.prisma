@@ -1,12 +1,6 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
+// schema.prisma
 generator client {
   provider = "prisma-client-js"
-  // output   = "../src/generated/prisma"
 }
 
 datasource db {
@@ -18,19 +12,18 @@ model User {
   id        Int      @id @default(autoincrement())
   name      String
   email     String   @unique
-  avatar    String // chosen from predefined images
+  avatar    String
   password  String?
-  isGoogle  Boolean @default(false)
+  isGoogle  Boolean  @default(false)
   dob       DateTime
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Relations
   promptRequests PromptRequest[]
 }
 
 model PromptRequest {
-  id                 Int      @id @default(autoincrement())
+  id                 Int     @id @default(autoincrement())
   userId             Int
   brandName          String
   tagline            String?
@@ -44,11 +37,15 @@ model PromptRequest {
   camera             String?
   dof                String?
   surface            String?
-  colors             String?
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  colors             String? // JSON stringified array
 
-  // Relations
+  // Store uploaded asset URLs
+  logoUrl         String?
+  productImageUrl String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   user            User              @relation(fields: [userId], references: [id])
   promptGenerated PromptGenerated[]
 }
@@ -63,7 +60,6 @@ model PromptGenerated {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  // Relations
   promptRequest   PromptRequest    @relation(fields: [promptRequestId], references: [id])
   imagesGenerated ImageGenerated[]
 }
@@ -71,9 +67,10 @@ model PromptGenerated {
 model ImageGenerated {
   id                Int      @id @default(autoincrement())
   promptGeneratedId Int
-  imageId           String // external ID or file reference
+  imageUrl          String // S3 URL of the generated image
+  status            String   @default("pending") // pending, processing, completed, failed
+  errorMessage      String?
   createdAt         DateTime @default(now())
 
-  // Relations
   promptGenerated PromptGenerated @relation(fields: [promptGeneratedId], references: [id])
 }
