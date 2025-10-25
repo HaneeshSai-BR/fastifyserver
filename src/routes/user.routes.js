@@ -318,4 +318,64 @@ export default async function userRoutes(fastify, opts) {
       });
     }
   });
+
+  fastify.get("/previous-mockups", async (req, res) => {
+    try {
+      const userId = req.user?.userId;
+
+      const previousMockups = await prisma.promptRequest.findMany({
+        where: {
+          userId,
+        },
+        select: {
+          id: true,
+          productName: true,
+          productDescription: true,
+          productImageUrl: true,
+        },
+      });
+
+      return res.send({
+        success: true,
+        previousMockups,
+      });
+    } catch (error) {
+      console.error("\n❌ ERROR in generate-prompts:", error);
+      console.error("Stack:", error.stack);
+      return res.code(500).send({
+        success: false,
+        message: error.message || "Internal server error",
+      });
+    }
+  });
+
+  fastify.get("/get-prev-mockup/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const prompt = await prisma.promptRequest.findFirst({
+        where: {
+          id: Number(id),
+        },
+        include: {
+          promptGenerated: {
+            include: {
+              imagesGenerated: true,
+            },
+          },
+        },
+      });
+
+      return res.send({
+        success: true,
+        prompt,
+      });
+    } catch (error) {
+      console.error("\n❌ ERROR in generate-prompts:", error);
+      console.error("Stack:", error.stack);
+      return res.code(500).send({
+        success: false,
+        message: error.message || "Internal server error",
+      });
+    }
+  });
 }
