@@ -15,22 +15,21 @@ datasource db {
 }
 
 model Users {
-  id          String        @id @default(cuid())
-  userId      String        @unique
-  username    String
-  email       String        @unique
-  password    String
-  phone       String?       @unique
-  avatar      String
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-  ParkingSpot ParkingSpot[]
-  reviews     reviews[]
+  id           Int           @id @default(autoincrement())
+  username     String
+  email        String        @unique
+  phone        String?       @unique
+  avatar       String?
+  password     String?       // Nullable for Google auth users
+  googleId     String?       @unique
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  parkingSpots ParkingSpot[]
+  reviews      reviews[]
 }
 
 model ParkingSpot {
   id           String   @id @default(cuid())
-  spotId       String
   name         String?
   address      String
   area         String
@@ -43,10 +42,10 @@ model ParkingSpot {
   available    Boolean
   status       String
   amenities    String[]
-  ratings      Int //out of 10
+  ratings      Int      //out of 10
   rentPerHour  Float
   rentPerDay   Float
-  ownerId      String
+  ownerId      Int
   owner        Users    @relation(fields: [ownerId], references: [id])
 
   createdAt DateTime  @default(now())
@@ -56,7 +55,6 @@ model ParkingSpot {
 
 model Bookings {
   id            String   @id @default(cuid())
-  bookingId     String   @unique
   spotId        String
   tenantId      String
   date          DateTime
@@ -74,10 +72,10 @@ model Bookings {
 
 model reviews {
   id            String      @id @default(cuid())
-  splotId       String
-  spot          ParkingSpot @relation(fields: [splotId], references: [id])
-  reviewerId    String
-  reviwer       Users       @relation(fields: [reviewerId], references: [id])
+  spotId        String
+  spot          ParkingSpot @relation(fields: [spotId], references: [id])
+  reviewerId    Int
+  reviewer      Users       @relation(fields: [reviewerId], references: [id])
   reviewContent String
   rating        Int
   createdAt     DateTime    @default(now())

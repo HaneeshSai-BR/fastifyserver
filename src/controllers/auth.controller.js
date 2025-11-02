@@ -1,51 +1,34 @@
 import { signToken } from "../plugins/jwt.js";
 import prisma from "../plugins/prisma.js";
 import { errorHandler } from "../utils/errorHandler.js";
+import bcrypt from "bcrypt";
 
 export const createAccount = async (req, res) => {
   try {
     const {
-      fullName,
-      dob,
-      occupation,
+      username,
       avatar,
       phone,
       email,
-      mainCity,
-      workStyle,
-      interests,
+      password,
     } = req.body;
 
-    const lastUser = await prisma.user.findFirst({
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+    // Convert SALT_ROUNDS to number, default to 10 if not set
+    const saltRounds = parseInt(process.env.SALT_ROUNDS) || 10;
+    const hashedPass = await bcrypt.hash(password, saltRounds);
 
-    const lastNumber = lastUser?.userId?.split("_")[2] || "0";
-    const newNumber = (parseInt(lastNumber, 10) + 1)
-      .toString()
-      .padStart(4, "0");
-    const newUserId = `SKED_USER_${newNumber}`;
-
-    const newUser = await prisma.user.create({
+    const newUser = await prisma.users.create({
       data: {
-        userId: newUserId,
-        fullName,
-        dob,
-        occupation,
+        username,
         avatar,
         phone,
         email,
-        mainCity,
-        workStyle,
-        interests,
+        password: hashedPass,
       },
     });
 
     const token = signToken({
-      userid: newUserId,
-      fullName,
+      username,
       id: newUser.id,
       phone,
       email,
@@ -53,11 +36,10 @@ export const createAccount = async (req, res) => {
 
     return res.code(201).send({
       user: {
-        fullName,
+        username,
         phone,
         avatar,
         email,
-        userId: newUserId,
       },
       token,
       message: "Account Created Successfully",
@@ -69,46 +51,133 @@ export const createAccount = async (req, res) => {
 
 export const login = async (req, res) => {
   try {
-    const { phone, email } = req.body;
+    const { phone, email, password } = req.body;
 
     if (!phone && !email) {
-      return res.status(400).json({
+      return res.code(400).send({
         success: false,
         message: "Please provide either phone or email.",
       });
     }
 
-    const user = await prisma.user.findFirst({
+    if (!password) {
+      return res.code(400).send({
+        success: false,
+        message: "Password is required.",
+      });
+    }
+
+    const user = await prisma.users.findFirst({
       where: {
         OR: [{ phone }, { email }],
       },
     });
 
     if (!user) {
-      return res.status(404).json({
+      return res.code(404).send({
         success: false,
         message: "User not found.",
       });
     }
 
+    // Verify password
+    const isPasswordValid = await bcrypt.compare(password, user.password);
+
+    if (!isPasswordValid) {
+      return res.code(401).send({
+        success: false,
+        message: "Invalid credentials.",
+      });
+    }
+
     const token = signToken({
-      userid: user.userId,
-      fullName: user.fullName,
+      username: user.username,
       id: user.id,
       phone: user.phone,
       email: user.email,
     });
 
-    return res.code(201).send({
+    return res.code(200).send({
       user: {
-        fullName: user.fullName,
+        username: user.username,
         phone: user.phone,
         avatar: user.avatar,
         email: user.email,
-        userId: user.userId,
       },
       token,
-      message: "Login Successfull",
+      message: "Login Successful",
+    });
+  } catch (error) {
+    errorHandler(error, res);
+  }
+};
+
+export const googleAuth = async (req, res) => {
+  try {
+    const { email, username, avatar, googleId } = req.body;
+
+    // Validate required fields
+    if (!email || !googleId) {
+      return res.code(400).send({
+        success: false,
+        message: "Email and Google ID are required.",
+      });
+    }
+
+    // Check if user exists with this email or googleId
+    let user = await prisma.users.findFirst({
+      where: {
+        OR: [
+          { email },
+          { googleId }
+        ],
+      },
+    });
+
+    // If user exists but doesn't have googleId, link the account
+    if (user && !user.googleId) {
+      user = await prisma.users.update({
+        where: { id: user.id },
+        data: {
+          googleId,
+          avatar: avatar || user.avatar, // Update avatar if provided
+        },
+      });
+    }
+
+    // If user doesn't exist, create new user
+    if (!user) {
+      user = await prisma.users.create({
+        data: {
+          email,
+          username: username || email.split('@')[0], // Use email prefix if no username
+          avatar: avatar || null,
+          googleId,
+          password: null, // No password for Google auth users
+          phone: null, // Optional, can be added later
+        },
+      });
+    }
+
+    // Generate token
+    const token = signToken({
+      username: user.username,
+      id: user.id,
+      phone: user.phone,
+      email: user.email,
+    });
+
+    return res.code(200).send({
+      user: {
+        username: user.username,
+        phone: user.phone,
+        avatar: user.avatar,
+        email: user.email,
+      },
+      token,
+      message: user.googleId === googleId && user.email === email
+        ? "Login Successful"
+        : "Account Created Successfully",
     });
   } catch (error) {
     errorHandler(error, res);
